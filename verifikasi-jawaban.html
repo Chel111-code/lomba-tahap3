@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Verifikasi Jawaban</title>
+<meta name="claude:search" content="Alat juri lomba cerdas cermat untuk memeriksa jawaban angka dari sembilan peserta pada satu soal. Peserta memilih nama, mengetik angka, lalu layar penuh menampilkan BENAR atau SALAH dengan suara. Juri punya panel ber-PIN berisi riwayat percobaan, rekap, dan ekspor CSV. Mirip kuis Clash of Champions.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f5f7fb;--fg:#0b1530;--card:#ffffff;--line:#0b1530;--accent:#1d4ed8;--accent-fg:#ffffff;--muted:#46506b;--warn:#b42318;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a1126;--fg:#f4f7ff;--card:#141d3a;--line:#f4f7ff;--accent:#ffd23f;--accent-fg:#0a1126;--muted:#b4bdd6;--warn:#ff8a80}}
+:root[data-theme="dark"]{--bg:#0a1126;--fg:#f4f7ff;--card:#141d3a;--line:#f4f7ff;--accent:#ffd23f;--accent-fg:#0a1126;--muted:#b4bdd6;--warn:#ff8a80}
+*,*::before,*::after{box-sizing:inherit}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);font-family:"Trebuchet MS","Segoe UI",Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:4px solid var(--accent);outline-offset:3px}
+.screen{display:none;min-height:100vh;padding:clamp(16px,3vw,40px);flex-direction:column;align-items:center;justify-content:center;gap:clamp(16px,3vh,32px)}
+.screen.on{display:flex}
+h1{margin:0;font-size:clamp(32px,6vw,72px);text-align:center;line-height:1.1}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(10px,2vw,24px);width:min(100%,1100px)}
+.name{min-height:clamp(90px,20vh,200px);background:var(--card);border:4px solid var(--line);border-radius:16px;font-size:clamp(20px,4.2vw,56px);font-weight:800;padding:8px;overflow-wrap:anywhere}
+.name:active{background:var(--accent);color:var(--accent-fg)}
+.who{font-size:clamp(28px,6vw,72px);font-weight:800;text-align:center}
+#ans{width:min(100%,900px);font:800 clamp(64px,16vw,200px)/1.1 "Trebuchet MS",Arial,sans-serif;text-align:center;background:var(--card);color:var(--fg);border:5px solid var(--line);border-radius:20px;padding:.1em .2em}
+.btn{background:var(--accent);color:var(--accent-fg);border:0;border-radius:16px;font-weight:800;font-size:clamp(24px,4vw,48px);padding:.5em 1.4em}
+.btn.alt{background:transparent;color:var(--fg);border:3px solid var(--line);font-size:clamp(16px,2.2vw,24px);padding:.5em 1em;font-weight:700}
+.err{min-height:1.4em;color:var(--warn);font-size:clamp(22px,3vw,36px);font-weight:800}
+.corner{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:5;background:var(--card);border:2px solid var(--line);border-radius:10px;font-size:14px;padding:8px 12px;opacity:.85}
+#bPanel{left:10px}#bSound{right:10px}
+#res{min-height:100vh}
+#res.ok{background:#12a150;color:#fff}#res.no{background:#d92d20;color:#fff}
+#res .word{font-size:clamp(80px,24vw,360px);font-weight:900;line-height:1;letter-spacing:.02em}
+#res .who{color:#fff}
+#res .btn{background:#fff;color:#111}
+#cd{font-size:clamp(16px,2.2vw,26px);font-weight:700}
+.modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;padding:16px}
+.modal.on{display:flex}
+.box{background:var(--card);color:var(--fg);border:3px solid var(--line);border-radius:16px;padding:20px;width:min(100%,380px);display:flex;flex-direction:column;gap:12px}
+.box input{font-size:28px;padding:10px;text-align:center;border:3px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)}
+#panel{position:fixed;inset:0;z-index:15;background:var(--bg);overflow:auto;display:none;padding:calc(16px + env(safe-area-inset-top,0px)) 16px 40px}
+#panel.on{display:block}
+#panel h2{margin:20px 0 8px;font-size:24px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.hl{background:var(--accent);color:var(--accent-fg);border-radius:12px;padding:14px;font-size:20px;font-weight:800;margin:12px 0}
+.tw{overflow-x:auto;border:2px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:16px;min-width:560px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--muted);text-align:left;white-space:nowrap}
+th{background:var(--card)}
+.b{color:#12a150;font-weight:800}.s{color:var(--warn);font-weight:800}
+</style>
+</head>
+<body>
+<div id="pick" class="screen on">
+  <h1>Siapa yang menjawab?</h1>
+  <div class="grid" id="grid"></div>
+</div>
+
+<div id="inp" class="screen">
+  <div class="who" id="who"></div>
+  <input id="ans" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Jawaban">
+  <div class="err" id="err" role="alert"></div>
+  <button class="btn" id="bCheck">Periksa jawaban</button>
+  <button class="btn alt" id="bChange">Ganti nama</button>
+</div>
+
+<div id="res" class="screen">
+  <div class="word" id="word"></div>
+  <div class="who" id="rwho"></div>
+  <button class="btn" id="bBack">Kembali, untuk peserta berikutnya</button>
+  <div id="cd"></div>
+</div>
+
+<button class="corner" id="bPanel">Panel juri</button>
+<button class="corner" id="bSound">Suara: nyala</button>
+
+<div class="modal" id="pinModal">
+  <div class="box">
+    <strong>Masukkan PIN juri</strong>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN">
+    <div class="err" id="pinErr" style="font-size:18px;min-height:1.4em"></div>
+    <div class="bar"><button class="btn alt" id="pinOk">Buka</button><button class="btn alt" id="pinNo">Batal</button></div>
+  </div>
+</div>
+
+<div id="panel">
+  <div class="bar">
+    <button class="btn alt" id="pClose">Tutup panel</button>
+    <button class="btn alt" id="pCsv">Salin data (CSV)</button>
+    <button class="btn alt" id="pDel">Hapus semua data</button>
+    <span id="pMsg" style="font-weight:700"></span>
+  </div>
+  <div class="bar" id="delBox" style="display:none;margin-top:10px">
+    <span class="s">Semua data akan hilang. Yakin?</span>
+    <button class="btn alt" id="delYes">Ya, hapus</button>
+    <button class="btn alt" id="delNo">Batal</button>
+  </div>
+  <div id="pBody"></div>
+</div>
+
+<script>
+// ===== Pengaturan =====
+const PESERTA = ["Naufal","Tsaqif","Ahnaf","Faiq","Rizmi","Irsyadul","Fairuz A","Adam","Syaqib"];
+const KUNCI = 7328;
+const HITUNG_MUNDUR = 10; // detik
+const PIN_JURI = "1234";
+const KEY = "verifikasi-jawaban-v1";
+
+// ===== Data =====
+let attempts = [];
+try { const r = localStorage.getItem(KEY); if (r) attempts = JSON.parse(r) || []; } catch (e) {}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(attempts)); } catch (e) {} }
+
+let current = null, timer = null, left = 0, soundOn = true, actx = null, busy = false;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function show(id) { ["pick","inp","res"].forEach(x => $(x).classList.toggle("on", x === id)); const c = id !== "res"; $("bPanel").style.display = c ? "" : "none"; $("bSound").style.display = c ? "" : "none"; }
+
+// ===== Layar pilih nama =====
+$("grid").innerHTML = PESERTA.map((n, i) => `<button class="name" data-i="${i}">${esc(n)}</button>`).join("");
+$("grid").addEventListener("click", e => {
+  const b = e.target.closest(".name"); if (!b) return;
+  ensureAudio();
+  current = PESERTA[+b.dataset.i]; busy = false;
+  $("who").textContent = current; $("ans").value = ""; $("err").textContent = "";
+  show("inp"); $("ans").focus();
+});
+$("bChange").onclick = () => { current = null; $("ans").value = ""; $("err").textContent = ""; show("pick"); };
+
+// ===== Periksa =====
+function check() {
+  if (busy || !current) return;
+  const raw = $("ans").value.trim().replace(/\./g, "");
+  if (!/^\d+$/.test(raw)) { $("err").textContent = "Masukkan angka"; return; }
+  busy = true;
+  const num = Number(raw), now = new Date();
+  const ok = num === KUNCI;
+  attempts.push({ no: attempts.length + 1, nama: current, t: now.getTime(), jawab: num, selisih: Math.abs(num - KUNCI), benar: ok });
+  save();
+  $("ans").value = ""; $("err").textContent = "";
+  $("res").className = "screen on " + (ok ? "ok" : "no");
+  $("word").textContent = ok ? "BENAR" : "SALAH";
+  $("rwho").textContent = current;
+  show("res"); $("res").className = "screen on " + (ok ? "ok" : "no");
+  playSound(ok);
+  left = HITUNG_MUNDUR; tick();
+  timer = setInterval(() => { left--; if (left <= 0) goBack(); else tick(); }, 1000);
+}
+function tick() { $("cd").textContent = "Kembali otomatis dalam " + left + " detik"; }
+function goBack() {
+  clearInterval(timer); timer = null; current = null; busy = false;
+  $("ans").value = ""; $("err").textContent = ""; $("res").className = "screen";
+  show("pick");
+}
+$("bCheck").onclick = check;
+$("ans").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); check(); } });
+$("ans").addEventListener("input", () => { $("err").textContent = ""; });
+$("bBack").onclick = goBack;
+
+// ===== Suara =====
+function ensureAudio() {
+  try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch (e) {}
+}
+function playSound(ok) {
+  if (!soundOn) return; ensureAudio(); if (!actx) return;
+  const seq = ok ? [[523.25,0],[659.25,.2],[783.99,.4]] : [[261.63,0],[196,.25]];
+  const dur = ok ? .2 : .25, t0 = actx.currentTime + .02;
+  seq.forEach(([f, d]) => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = ok ? "triangle" : "sine"; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t0 + d);
+    g.gain.linearRampToValueAtTime(.22, t0 + d + .02);
+    g.gain.linearRampToValueAtTime(0, t0 + d + dur);
+    o.connect(g); g.connect(actx.destination); o.start(t0 + d); o.stop(t0 + d + dur + .02);
+  });
+}
+$("bSound").onclick = () => { soundOn = !soundOn; $("bSound").textContent = "Suara: " + (soundOn ? "nyala" : "mati"); if (soundOn) ensureAudio(); };
+
+// ===== Panel juri =====
+const pad = (n, l = 2) => String(n).padStart(l, "0");
+function fmtTime(ms) { const d = new Date(ms); return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()) + "." + pad(d.getMilliseconds(), 3); }
+$("bPanel").onclick = () => { $("pin").value = ""; $("pinErr").textContent = ""; $("pinModal").classList.add("on"); $("pin").focus(); };
+$("pinNo").onclick = () => $("pinModal").classList.remove("on");
+function tryPin() {
+  if ($("pin").value === PIN_JURI) { $("pinModal").classList.remove("on"); $("pin").value = ""; renderPanel(); $("panel").classList.add("on"); }
+  else { $("pinErr").textContent = "PIN salah"; $("pin").value = ""; }
+}
+$("pinOk").onclick = tryPin;
+$("pin").addEventListener("keydown", e => { if (e.key === "Enter") tryPin(); });
+$("pClose").onclick = () => { $("panel").classList.remove("on"); $("delBox").style.display = "none"; $("pBody").innerHTML = ""; };
+
+function renderPanel() {
+  const first = attempts.find(a => a.benar);
+  let h = first
+    ? `<div class="hl">Pertama menjawab benar: ${esc(first.nama)} (urutan ke-${first.no}, ${fmtTime(first.t)})</div>`
+    : `<div class="hl">Belum ada yang menjawab benar.</div>`;
+  h += `<h2>Rekap per peserta</h2><div class="tw"><table><tr><th>Peserta</th><th>Percobaan</th><th>Benar</th><th>Selisih terkecil</th><th>Benar pertama</th></tr>`;
+  PESERTA.forEach(n => {
+    const mine = attempts.filter(a => a.nama === n);
+    const fb = mine.find(a => a.benar);
+    const min = mine.length ? Math.min(...mine.map(a => a.selisih)) : "-";
+    h += `<tr><td>${esc(n)}</td><td>${mine.length}</td><td>${mine.filter(a => a.benar).length}</td><td>${min}</td><td>${fb ? "urutan " + fb.no + ", " + fmtTime(fb.t) : "-"}</td></tr>`;
+  });
+  h += `</table></div><h2>Riwayat lengkap (${attempts.length})</h2><div class="tw"><table><tr><th>Urutan</th><th>Peserta</th><th>Waktu</th><th>Jawaban</th><th>Selisih</th><th>Hasil</th></tr>`;
+  attempts.forEach(a => {
+    h += `<tr><td>${a.no}</td><td>${esc(a.nama)}</td><td>${fmtTime(a.t)}</td><td>${a.jawab}</td><td>${a.selisih}</td><td class="${a.benar ? "b" : "s"}">${a.benar ? "benar" : "salah"}</td></tr>`;
+  });
+  if (!attempts.length) h += `<tr><td colspan="6">Belum ada data.</td></tr>`;
+  $("pBody").innerHTML = h + `</table></div>`;
+}
+function csvText() {
+  const rows = [["Urutan","Nama","Waktu","Jawaban","Selisih","Hasil"]].concat(attempts.map(a => [a.no, a.nama, fmtTime(a.t), a.jawab, a.selisih, a.benar ? "benar" : "salah"]));
+  return rows.map(r => r.map(c => /[",\n]/.test(c) ? '"' + String(c).replace(/"/g, '""') + '"' : c).join(",")).join("\n");
+}
+function msg(t) { $("pMsg").textContent = t; setTimeout(() => { $("pMsg").textContent = ""; }, 2500); }
+$("pCsv").onclick = async () => {
+  const text = csvText();
+  try { await navigator.clipboard.writeText(text); msg("CSV tersalin"); return; } catch (e) {}
+  try {
+    const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); document.body.removeChild(ta);
+    msg(ok ? "CSV tersalin" : "Gagal menyalin");
+  } catch (e) { msg("Gagal menyalin"); }
+};
+$("pDel").onclick = () => { $("delBox").style.display = "flex"; };
+$("delNo").onclick = () => { $("delBox").style.display = "none"; };
+$("delYes").onclick = () => { attempts = []; save(); $("delBox").style.display = "none"; renderPanel(); msg("Data dihapus"); };
+
+show("pick");
+</script>
+</body>
+</html>
